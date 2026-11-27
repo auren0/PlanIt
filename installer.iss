@@ -40,7 +40,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 
 ; Output configuration
 OutputDir=build\installer
-OutputBaseFilename=PlanIt-Setup-{#MyAppVersion}
+OutputBaseFilename=PlanIt-Setup
 SetupIconFile=windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
@@ -50,8 +50,8 @@ Compression=lzma2/max
 SolidCompression=yes
 
 ; 64-bit Windows architecture targeting
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 
 ; Clean upgrades and process handling
 CloseApplications=yes

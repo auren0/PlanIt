@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/icons/app_icon.png" alt="PlanIt Logo" width="128" height="128" />
+  <img src="assets/icons/icon.png" alt="PlanIt Logo" width="128" height="128" />
   <h1>PlanIt</h1>
   <p>A fast, clean task manager and calendar app built with Flutter.</p>
 

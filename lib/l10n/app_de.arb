@@ -132,5 +132,12 @@
   "deleteSelectedTasks": "Ausgewählte löschen",
   "tasksMovedToTrash": "{count} Aufgaben in den Papierkorb verschoben",
   "bulkMoveToTrashDialogTitle": "Ausgewählte Aufgaben in den Papierkorb verschieben?",
-  "bulkMoveToTrashDialogMessage": "Die ausgewählten Aufgaben werden in den Papierkorb verschoben. Sie können sie später wiederherstellen."
+  "bulkMoveToTrashDialogMessage": "Die ausgewählten Aufgaben werden in den Papierkorb verschoben. Sie können sie später wiederherstellen.",
+  "restoreSelectedTasks": "Ausgewählte wiederherstellen",
+  "deleteForeverSelectedTasks": "Ausgewählte endgültig löschen",
+  "tasksRestored": "{count} Aufgaben wiederhergestellt",
+  "tasksDeletedForever": "{count} Aufgaben endgültig gelöscht",
+  "bulkDeleteForeverDialogTitle": "{count} ausgewählte Aufgaben endgültig löschen?",
+  "bulkDeleteForeverDialogMessage": "Diese Aktion kann nicht rückgängig gemacht werden. Die ausgewählten Aufgaben werden endgültig gelöscht.",
+  "operationFailed": "Vorgang fehlgeschlagen. Bitte versuche es erneut."
 }

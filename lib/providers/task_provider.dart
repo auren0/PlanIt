@@ -129,19 +129,37 @@ class TaskProvider extends ChangeNotifier {
   }
 
   Future<void> restoreTask(SaveTask task) async {
-    if (task.isInBox) {
-      await task.delete();
-    } else {
-      await _trashedBox.delete(task.key);
-    }
-    _trashed.remove(task);
+    await restoreTasks([task]);
+  }
 
-    final key = await _taskBox.add(task);
-    final restored = _taskBox.get(key);
-    if (restored != null) {
-      _tasks.add(restored);
-      if (restored.isDone != true) {
-        await scheduleTaskNotification(restored);
+  Future<void> restoreTasks(Iterable<SaveTask> tasks) async {
+    for (final task in tasks.toList()) {
+      if (task.isInBox) {
+        await task.delete();
+      } else {
+        await _trashedBox.delete(task.key);
+      }
+      _trashed.remove(task);
+
+      final copiedTask = SaveTask(
+        task: task.task,
+        dateTime: task.dateTime,
+        note: task.note,
+        isDone: task.isDone,
+        hasDate: task.hasDate,
+        hasTime: task.hasTime,
+        origin: 'tasks',
+        reminderType: task.reminderType,
+        reminderDateTime: task.reminderDateTime,
+      );
+
+      final key = await _taskBox.add(copiedTask);
+      final restored = _taskBox.get(key);
+      if (restored != null) {
+        _tasks.add(restored);
+        if (restored.isDone != true) {
+          await scheduleTaskNotification(restored);
+        }
       }
     }
 
@@ -149,13 +167,20 @@ class TaskProvider extends ChangeNotifier {
   }
 
   Future<void> deleteForever(SaveTask task) async {
-    await cancelTaskNotification(task);
-    if (task.isInBox) {
-      await task.delete();
-    } else {
-      await _trashedBox.delete(task.key);
+    await deleteForeverTasks([task]);
+  }
+
+  Future<void> deleteForeverTasks(Iterable<SaveTask> tasks) async {
+    for (final task in tasks.toList()) {
+      await cancelTaskNotification(task);
+      if (task.isInBox) {
+        await task.delete();
+      } else {
+        await _trashedBox.delete(task.key);
+      }
+      _trashed.remove(task);
     }
-    _trashed.remove(task);
+
     notifyListeners();
   }
 

@@ -129,3 +129,51 @@ Future<bool> confirmDeleteForever(BuildContext context) async {
 
   return result ?? false;
 }
+
+Future<bool> confirmBulkDeleteForever(BuildContext context, int count) async {
+  if (count <= 1) {
+    return confirmDeleteForever(context);
+  }
+
+  final confirmationProvider = context.read<ConfirmationProvider>();
+  if (!confirmationProvider.confirmDeleteForever) {
+    return true;
+  }
+
+  final l10n = AppLocalizations.of(context)!;
+  final theme = Theme.of(context);
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Row(
+        children: [
+          Icon(
+            FluentIcons.delete_dismiss_24_regular,
+            color: theme.colorScheme.error,
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(l10n.bulkDeleteForeverDialogTitle(count))),
+        ],
+      ),
+      content: Text(l10n.bulkDeleteForeverDialogMessage),
+      actions: [
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).pop(false),
+          icon: const Icon(FluentIcons.dismiss_24_regular),
+          label: Text(l10n.cancelButton),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          onPressed: () => Navigator.of(context).pop(true),
+          icon: const Icon(FluentIcons.delete_dismiss_24_regular),
+          label: Text(l10n.deleteForeverAction),
+        ),
+      ],
+    ),
+  );
+
+  return result ?? false;
+}

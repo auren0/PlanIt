@@ -142,5 +142,27 @@
     }
   },
   "bulkMoveToTrashDialogTitle": "Move selected tasks to Trash?",
-  "bulkMoveToTrashDialogMessage": "The selected tasks will be moved to the Trash. You can restore them later."
+  "bulkMoveToTrashDialogMessage": "The selected tasks will be moved to the Trash. You can restore them later.",
+  "restoreSelectedTasks": "Restore selected",
+  "deleteForeverSelectedTasks": "Delete selected permanently",
+  "tasksRestored": "Restored {count} tasks",
+  "@tasksRestored": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "tasksDeletedForever": "Permanently deleted {count} tasks",
+  "@tasksDeletedForever": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "bulkDeleteForeverDialogTitle": "Permanently delete {count} tasks?",
+  "@bulkDeleteForeverDialogTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "bulkDeleteForeverDialogMessage": "This action cannot be undone. The selected tasks will be deleted permanently.",
+  "operationFailed": "Operation failed. Please try again."
 }

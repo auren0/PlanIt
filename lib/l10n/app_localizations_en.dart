@@ -405,4 +405,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bulkMoveToTrashDialogMessage =>
       'The selected tasks will be moved to the Trash. You can restore them later.';
+
+  @override
+  String get restoreSelectedTasks => 'Restore selected';
+
+  @override
+  String get deleteForeverSelectedTasks => 'Delete selected permanently';
+
+  @override
+  String tasksRestored(int count) {
+    return 'Restored $count tasks';
+  }
+
+  @override
+  String tasksDeletedForever(int count) {
+    return 'Permanently deleted $count tasks';
+  }
+
+  @override
+  String bulkDeleteForeverDialogTitle(int count) {
+    return 'Permanently delete $count tasks?';
+  }
+
+  @override
+  String get bulkDeleteForeverDialogMessage =>
+      'This action cannot be undone. The selected tasks will be deleted permanently.';
+
+  @override
+  String get operationFailed => 'Operation failed. Please try again.';
 }

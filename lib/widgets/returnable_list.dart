@@ -15,6 +15,9 @@ Widget returnableTile(
   TaskProvider taskProvider,
   int index, {
   int? totalCount,
+  bool isSelectionMode = false,
+  bool isSelected = false,
+  VoidCallback? onToggleSelect,
 }) {
   final count = totalCount ?? taskProvider.trashed.length;
   final l10n = AppLocalizations.of(context)!;
@@ -55,35 +58,49 @@ Widget returnableTile(
         )
       : null;
 
+  final tileColor = isSelected
+      ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.5)
+      : null;
+
   if (isDesktop) {
     return GroupedTile(
       index: index,
       totalCount: count,
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
-        leading: const Icon(FluentIcons.task_list_square_ltr_24_regular),
+        tileColor: tileColor,
+        onTap: isSelectionMode ? onToggleSelect : null,
+        onLongPress: onToggleSelect,
+        leading: isSelectionMode
+            ? Checkbox(
+                value: isSelected,
+                onChanged: (_) => onToggleSelect?.call(),
+              )
+            : const Icon(FluentIcons.task_list_square_ltr_24_regular),
         title: Text(trash.task),
         subtitle: subtitleWidget,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: l10n.restoreAction,
-              onPressed: () {
-                taskProvider.restoreTask(trash);
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(l10n.taskRestored)));
-              },
-              icon: const Icon(FluentIcons.arrow_reset_24_regular),
-            ),
-            IconButton(
-              tooltip: l10n.deleteAction,
-              onPressed: handleDeleteForever,
-              icon: const Icon(FluentIcons.delete_dismiss_24_regular),
-            ),
-          ],
-        ),
+        trailing: isSelectionMode
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: l10n.restoreAction,
+                    onPressed: () {
+                      taskProvider.restoreTask(trash);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.taskRestored)),
+                      );
+                    },
+                    icon: const Icon(FluentIcons.arrow_reset_24_regular),
+                  ),
+                  IconButton(
+                    tooltip: l10n.deleteAction,
+                    onPressed: handleDeleteForever,
+                    icon: const Icon(FluentIcons.delete_dismiss_24_regular),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -92,6 +109,7 @@ Widget returnableTile(
     index: index,
     totalCount: count,
     child: Slidable(
+      enabled: !isSelectionMode,
       endActionPane: ActionPane(
         motion: const StretchMotion(),
         children: [
@@ -127,7 +145,15 @@ Widget returnableTile(
       ),
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
-        leading: const Icon(FluentIcons.task_list_square_ltr_24_regular),
+        tileColor: tileColor,
+        onTap: isSelectionMode ? onToggleSelect : null,
+        onLongPress: onToggleSelect,
+        leading: isSelectionMode
+            ? Checkbox(
+                value: isSelected,
+                onChanged: (_) => onToggleSelect?.call(),
+              )
+            : const Icon(FluentIcons.task_list_square_ltr_24_regular),
         title: Text(trash.task),
         subtitle: subtitleWidget,
       ),

@@ -14,7 +14,7 @@
 ; =====================================================================
 
 #define MyAppName "PlanIt"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "PlanIt Contributors"
 #define MyAppURL "https://github.com/auren0/PlanIt"
 #define MyAppExeName "tasks_scheduler.exe"

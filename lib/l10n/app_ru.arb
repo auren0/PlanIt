@@ -132,5 +132,12 @@
   "deleteSelectedTasks": "Удалить выбранные",
   "tasksMovedToTrash": "Перемещено задач в корзину: {count}",
   "bulkMoveToTrashDialogTitle": "Переместить выбранные задачи в корзину?",
-  "bulkMoveToTrashDialogMessage": "Выбранные задачи будут перемещены в корзину. Вы сможете восстановить их позже."
+  "bulkMoveToTrashDialogMessage": "Выбранные задачи будут перемещены в корзину. Вы сможете восстановить их позже.",
+  "restoreSelectedTasks": "Восстановить выбранные",
+  "deleteForeverSelectedTasks": "Удалить выбранные навсегда",
+  "tasksRestored": "Восстановлено задач: {count}",
+  "tasksDeletedForever": "Удалено навсегда задач: {count}",
+  "bulkDeleteForeverDialogTitle": "Удалить выбранные задачи навсегда ({count})?",
+  "bulkDeleteForeverDialogMessage": "Это действие нельзя отменить. Выбранные задачи будут удалены навсегда.",
+  "operationFailed": "Ошибка выполнения операции. Попробуйте еще раз."
 }

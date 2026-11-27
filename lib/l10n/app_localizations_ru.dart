@@ -406,4 +406,33 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get bulkMoveToTrashDialogMessage =>
       'Выбранные задачи будут перемещены в корзину. Вы сможете восстановить их позже.';
+
+  @override
+  String get restoreSelectedTasks => 'Восстановить выбранные';
+
+  @override
+  String get deleteForeverSelectedTasks => 'Удалить выбранные навсегда';
+
+  @override
+  String tasksRestored(int count) {
+    return 'Восстановлено задач: $count';
+  }
+
+  @override
+  String tasksDeletedForever(int count) {
+    return 'Удалено навсегда задач: $count';
+  }
+
+  @override
+  String bulkDeleteForeverDialogTitle(int count) {
+    return 'Удалить выбранные задачи навсегда ($count)?';
+  }
+
+  @override
+  String get bulkDeleteForeverDialogMessage =>
+      'Это действие нельзя отменить. Выбранные задачи будут удалены навсегда.';
+
+  @override
+  String get operationFailed =>
+      'Ошибка выполнения операции. Попробуйте еще раз.';
 }

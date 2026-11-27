@@ -21,8 +21,10 @@ import 'package:tasks_scheduler/providers/task_provider.dart';
 import 'package:tasks_scheduler/providers/theme_provider.dart';
 import 'package:tasks_scheduler/screens/calendar_screen.dart';
 import 'package:tasks_scheduler/screens/home_screen.dart';
+import 'package:tasks_scheduler/screens/trash_screen.dart';
 import 'package:tasks_scheduler/services/backup_service.dart';
 import 'package:tasks_scheduler/services/notification_service.dart';
+import 'package:tasks_scheduler/widgets/deletion_dialogs.dart';
 import 'package:tasks_scheduler/widgets/grouped_tile.dart';
 
 void main() {
@@ -339,6 +341,13 @@ void main() {
       expect(loc.reminderScheduledFor.isNotEmpty, isTrue);
       expect(loc.notificationInitError.isNotEmpty, isTrue);
       expect(loc.trashRestoreExplanation.isNotEmpty, isTrue);
+      expect(loc.restoreSelectedTasks.isNotEmpty, isTrue);
+      expect(loc.deleteForeverSelectedTasks.isNotEmpty, isTrue);
+      expect(loc.tasksRestored(3).isNotEmpty, isTrue);
+      expect(loc.tasksDeletedForever(3).isNotEmpty, isTrue);
+      expect(loc.bulkDeleteForeverDialogTitle(3).isNotEmpty, isTrue);
+      expect(loc.bulkDeleteForeverDialogMessage.isNotEmpty, isTrue);
+      expect(loc.operationFailed.isNotEmpty, isTrue);
 
       expect(loc.reminderLabel.contains('—'), isFalse);
       expect(loc.reminderNone.contains('—'), isFalse);
@@ -356,6 +365,13 @@ void main() {
       expect(loc.reminderScheduledFor.contains('—'), isFalse);
       expect(loc.notificationInitError.contains('—'), isFalse);
       expect(loc.trashRestoreExplanation.contains('—'), isFalse);
+      expect(loc.restoreSelectedTasks.contains('—'), isFalse);
+      expect(loc.deleteForeverSelectedTasks.contains('—'), isFalse);
+      expect(loc.tasksRestored(3).contains('—'), isFalse);
+      expect(loc.tasksDeletedForever(3).contains('—'), isFalse);
+      expect(loc.bulkDeleteForeverDialogTitle(3).contains('—'), isFalse);
+      expect(loc.bulkDeleteForeverDialogMessage.contains('—'), isFalse);
+      expect(loc.operationFailed.contains('—'), isFalse);
     }
   });
 
@@ -971,6 +987,168 @@ void main() {
     },
   );
 
+  test(
+    'TaskProvider restoreTasks and deleteForeverTasks handle batch operations correctly',
+    () async {
+      final tempDir = Directory.systemTemp.createTempSync(
+        'task_trash_batch_test_',
+      );
+      Hive.init(tempDir.path);
+      if (!Hive.isAdapterRegistered(0)) {
+        Hive.registerAdapter(SaveTaskAdapter());
+      }
+      await Hive.openBox<SaveTask>('tasks');
+      final trashedBox = await Hive.openBox<SaveTask>('trashed');
+      await Hive.openBox<SaveTask>('unsorted');
+
+      final taskProvider = TaskProvider();
+      final now = DateTime.now();
+      final futureDate = now.add(const Duration(days: 2));
+
+      final task1 = SaveTask(
+        task: 'Trash 1',
+        hasDate: true,
+        hasTime: true,
+        dateTime: futureDate,
+        reminderType: 'at_time',
+        isDone: false,
+      );
+      final task2 = SaveTask(
+        task: 'Trash 2',
+        hasDate: false,
+        hasTime: false,
+        isDone: false,
+      );
+      final task3 = SaveTask(
+        task: 'Trash 3',
+        hasDate: false,
+        hasTime: false,
+        isDone: false,
+      );
+
+      final key1 = await trashedBox.add(task1);
+      final key2 = await trashedBox.add(task2);
+      final key3 = await trashedBox.add(task3);
+
+      final t1 = trashedBox.get(key1)!;
+      final t2 = trashedBox.get(key2)!;
+      final t3 = trashedBox.get(key3)!;
+
+      taskProvider.trashed.addAll([t1, t2, t3]);
+
+      expect(taskProvider.trashed.length, 3);
+      expect(taskProvider.tasks.length, 0);
+
+      // Restore task 1 and task 2
+      await taskProvider.restoreTasks([t1, t2]);
+
+      expect(taskProvider.tasks.length, 2);
+      expect(taskProvider.trashed.length, 1);
+      expect(taskProvider.trashed.first.task, 'Trash 3');
+
+      // Permanently delete task 3
+      await taskProvider.deleteForeverTasks([t3]);
+
+      expect(taskProvider.trashed.length, 0);
+      expect(taskProvider.tasks.length, 2);
+
+      await Hive.box<SaveTask>('tasks').close();
+      await Hive.box<SaveTask>('trashed').close();
+      await Hive.box<SaveTask>('unsorted').close();
+      tempDir.deleteSync(recursive: true);
+    },
+  );
+
+  testWidgets(
+    'confirmBulkDeleteForever respects confirmation settings and displays dialog',
+    (tester) async {
+      final confirmationProvider = ConfirmationProvider();
+      await confirmationProvider.setConfirmDeleteForever(false);
+
+      late bool resultWithoutDialog;
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ConfirmationProvider>.value(
+              value: confirmationProvider,
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Builder(
+              builder: (context) {
+                return ElevatedButton(
+                  onPressed: () async {
+                    resultWithoutDialog = await confirmBulkDeleteForever(
+                      context,
+                      3,
+                    );
+                  },
+                  child: const Text('Delete'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(resultWithoutDialog, true);
+
+      // Now enable confirmation dialog
+      await confirmationProvider.setConfirmDeleteForever(true);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ConfirmationProvider>.value(
+              value: confirmationProvider,
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Builder(
+              builder: (context) {
+                return ElevatedButton(
+                  onPressed: () async {
+                    await confirmBulkDeleteForever(context, 5);
+                  },
+                  child: const Text('Delete Dialog'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Delete Dialog'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Permanently delete 5 tasks?'), findsOneWidget);
+      expect(
+        find.text(
+          'This action cannot be undone. The selected tasks will be deleted permanently.',
+        ),
+        findsOneWidget,
+      );
+
+      // Tap cancel
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Permanently delete 5 tasks?'), findsNothing);
+    },
+  );
+
   testWidgets('TasksView multi-selection and bulk deletion workflow', (
     tester,
   ) async {
@@ -1292,4 +1470,169 @@ void main() {
     });
     tempDir.deleteSync(recursive: true);
   });
+
+  testWidgets(
+    'TrashScreen multi-selection, select all, batch restore, and delete forever workflow',
+    (tester) async {
+      final tempDir = Directory.systemTemp.createTempSync('trash_multi_test_');
+      Hive.init(tempDir.path);
+      if (!Hive.isAdapterRegistered(0)) {
+        Hive.registerAdapter(SaveTaskAdapter());
+      }
+      late Box<SaveTask> trashedBox;
+      await tester.runAsync(() async {
+        await Hive.openBox<SaveTask>('tasks');
+        trashedBox = await Hive.openBox<SaveTask>('trashed');
+        await Hive.openBox<SaveTask>('unsorted');
+      });
+
+      final taskProvider = TaskProvider();
+      final confirmationProvider = ConfirmationProvider();
+      await confirmationProvider.setConfirmDeleteForever(false);
+
+      final task1 = SaveTask(
+        task: 'Trash Item 1',
+        hasDate: false,
+        hasTime: false,
+        isDone: false,
+      );
+      final task2 = SaveTask(
+        task: 'Trash Item 2',
+        hasDate: false,
+        hasTime: false,
+        isDone: false,
+      );
+      final task3 = SaveTask(
+        task: 'Trash Item 3',
+        hasDate: false,
+        hasTime: false,
+        isDone: false,
+      );
+
+      await tester.runAsync(() async {
+        final k1 = await trashedBox.add(task1);
+        final k2 = await trashedBox.add(task2);
+        final k3 = await trashedBox.add(task3);
+        taskProvider.trashed.addAll([
+          trashedBox.get(k1)!,
+          trashedBox.get(k2)!,
+          trashedBox.get(k3)!,
+        ]);
+      });
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<TaskProvider>.value(value: taskProvider),
+            ChangeNotifierProvider<ThemeProvider>.value(value: ThemeProvider()),
+            ChangeNotifierProvider<ConfirmationProvider>.value(
+              value: confirmationProvider,
+            ),
+            ChangeNotifierProvider<NavigationProvider>.value(
+              value: NavigationProvider(),
+            ),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: TrashScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Normal mode: shows Trash title and Select button
+      expect(find.text('Trash'), findsOneWidget);
+      expect(find.text('Select'), findsOneWidget);
+
+      // Tap Select action to enter selection mode
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+
+      // In selection mode: shows Selected: 0
+      expect(find.text('Selected: 0'), findsOneWidget);
+
+      // Tap Trash Item 1 to select it
+      await tester.tap(find.text('Trash Item 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Selected: 1'), findsOneWidget);
+
+      // Tap Select All icon in AppBar
+      final selectAllIcon = find.byIcon(FluentIcons.select_all_on_24_regular);
+      expect(selectAllIcon, findsOneWidget);
+      await tester.tap(selectAllIcon);
+      await tester.pumpAndSettle();
+      expect(find.text('Selected: 3'), findsOneWidget);
+
+      // Tap Deselect All icon in AppBar
+      final deselectAllIcon = find.byIcon(
+        FluentIcons.select_all_off_24_regular,
+      );
+      expect(deselectAllIcon, findsOneWidget);
+      await tester.tap(deselectAllIcon);
+      await tester.pumpAndSettle();
+      expect(find.text('Selected: 0'), findsOneWidget);
+
+      // Tap Trash Item 1 and Trash Item 2
+      await tester.tap(find.text('Trash Item 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trash Item 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Selected: 2'), findsOneWidget);
+
+      // Restore selected tasks
+      final restoreIcon = find.byIcon(FluentIcons.arrow_reset_24_regular);
+      expect(restoreIcon, findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(restoreIcon);
+        await Future.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+
+      // Trash Item 1 & 2 restored; Trash Item 3 remains in trash
+      expect(find.text('Trash Item 1'), findsNothing);
+      expect(find.text('Trash Item 2'), findsNothing);
+      expect(find.text('Trash Item 3'), findsOneWidget);
+
+      // Long press on Trash Item 3 to enter selection mode
+      await tester.longPress(find.text('Trash Item 3'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Selected: 1'), findsOneWidget);
+
+      // Delete selected task forever
+      final deleteForeverIcon = find.widgetWithIcon(
+        IconButton,
+        FluentIcons.delete_dismiss_24_regular,
+      );
+      expect(deleteForeverIcon, findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(deleteForeverIcon);
+        await Future.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+
+      // Now trash is completely empty: empty state is shown
+      expect(find.text('Trash Item 3'), findsNothing);
+      expect(find.text('Trash is empty'), findsOneWidget);
+      expect(
+        find.text(
+          'Deleted tasks appear here and can be restored or deleted permanently.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.runAsync(() async {
+        await Hive.box<SaveTask>('tasks').close();
+        await Hive.box<SaveTask>('trashed').close();
+        await Hive.box<SaveTask>('unsorted').close();
+      });
+      tempDir.deleteSync(recursive: true);
+    },
+  );
 }

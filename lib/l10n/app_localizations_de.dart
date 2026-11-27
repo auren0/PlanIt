@@ -408,4 +408,33 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get bulkMoveToTrashDialogMessage =>
       'Die ausgewählten Aufgaben werden in den Papierkorb verschoben. Sie können sie später wiederherstellen.';
+
+  @override
+  String get restoreSelectedTasks => 'Ausgewählte wiederherstellen';
+
+  @override
+  String get deleteForeverSelectedTasks => 'Ausgewählte endgültig löschen';
+
+  @override
+  String tasksRestored(int count) {
+    return '$count Aufgaben wiederhergestellt';
+  }
+
+  @override
+  String tasksDeletedForever(int count) {
+    return '$count Aufgaben endgültig gelöscht';
+  }
+
+  @override
+  String bulkDeleteForeverDialogTitle(int count) {
+    return '$count ausgewählte Aufgaben endgültig löschen?';
+  }
+
+  @override
+  String get bulkDeleteForeverDialogMessage =>
+      'Diese Aktion kann nicht rückgängig gemacht werden. Die ausgewählten Aufgaben werden endgültig gelöscht.';
+
+  @override
+  String get operationFailed =>
+      'Vorgang fehlgeschlagen. Bitte versuche es erneut.';
 }

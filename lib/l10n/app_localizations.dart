@@ -861,6 +861,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The selected tasks will be moved to the Trash. You can restore them later.'**
   String get bulkMoveToTrashDialogMessage;
+
+  /// No description provided for @restoreSelectedTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore selected'**
+  String get restoreSelectedTasks;
+
+  /// No description provided for @deleteForeverSelectedTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected permanently'**
+  String get deleteForeverSelectedTasks;
+
+  /// No description provided for @tasksRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {count} tasks'**
+  String tasksRestored(int count);
+
+  /// No description provided for @tasksDeletedForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently deleted {count} tasks'**
+  String tasksDeletedForever(int count);
+
+  /// No description provided for @bulkDeleteForeverDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete {count} tasks?'**
+  String bulkDeleteForeverDialogTitle(int count);
+
+  /// No description provided for @bulkDeleteForeverDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This action cannot be undone. The selected tasks will be deleted permanently.'**
+  String get bulkDeleteForeverDialogMessage;
+
+  /// No description provided for @operationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation failed. Please try again.'**
+  String get operationFailed;
 }
 
 class _AppLocalizationsDelegate

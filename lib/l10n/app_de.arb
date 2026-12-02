@@ -139,5 +139,12 @@
   "tasksDeletedForever": "{count} Aufgaben endgültig gelöscht",
   "bulkDeleteForeverDialogTitle": "{count} ausgewählte Aufgaben endgültig löschen?",
   "bulkDeleteForeverDialogMessage": "Diese Aktion kann nicht rückgängig gemacht werden. Die ausgewählten Aufgaben werden endgültig gelöscht.",
-  "operationFailed": "Vorgang fehlgeschlagen. Bitte versuche es erneut."
+  "operationFailed": "Vorgang fehlgeschlagen. Bitte versuche es erneut.",
+  "sectionOverdue": "Überfällig",
+  "sectionToday": "Heute",
+  "sectionUpcoming": "Bevorstehend",
+  "sectionCompleted": "Erledigt",
+  "reminder10m": "10 Minuten vorher",
+  "notificationScheduled": "Geplant: {date}",
+  "notificationReminder": "Erinnerung: {reminder}"
 }

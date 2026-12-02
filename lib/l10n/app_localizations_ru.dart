@@ -435,4 +435,29 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get operationFailed =>
       'Ошибка выполнения операции. Попробуйте еще раз.';
+
+  @override
+  String get sectionOverdue => 'Просрочено';
+
+  @override
+  String get sectionToday => 'Сегодня';
+
+  @override
+  String get sectionUpcoming => 'Предстоящие';
+
+  @override
+  String get sectionCompleted => 'Завершенные';
+
+  @override
+  String get reminder10m => 'За 10 минут';
+
+  @override
+  String notificationScheduled(String date) {
+    return 'Запланировано: $date';
+  }
+
+  @override
+  String notificationReminder(String reminder) {
+    return 'Напоминание: $reminder';
+  }
 }

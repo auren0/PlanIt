@@ -62,7 +62,14 @@ void main() async {
         ChangeNotifierProvider(create: (_) => AccentColorProvider()),
         ChangeNotifierProvider(create: (_) => ConfirmationProvider()),
         ChangeNotifierProvider(create: (_) => NavigationProvider()),
-        ChangeNotifierProvider(create: (_) => TaskProvider()),
+        ChangeNotifierProxyProvider<LocaleProvider, TaskProvider>(
+          create: (_) => TaskProvider(),
+          update: (_, localeProvider, taskProvider) {
+            final provider = taskProvider ?? TaskProvider();
+            provider.handleLocaleChanged(localeProvider.locale);
+            return provider;
+          },
+        ),
         ChangeNotifierProvider(create: (_) => CalendarColorProvider(box)),
       ],
       child: const PlanItApp(),

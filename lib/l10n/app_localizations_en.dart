@@ -433,4 +433,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get operationFailed => 'Operation failed. Please try again.';
+
+  @override
+  String get sectionOverdue => 'Overdue';
+
+  @override
+  String get sectionToday => 'Today';
+
+  @override
+  String get sectionUpcoming => 'Upcoming';
+
+  @override
+  String get sectionCompleted => 'Completed';
+
+  @override
+  String get reminder10m => '10 minutes before';
+
+  @override
+  String notificationScheduled(String date) {
+    return 'Scheduled: $date';
+  }
+
+  @override
+  String notificationReminder(String reminder) {
+    return 'Reminder: $reminder';
+  }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/adapters.dart';
 import 'package:tasks_scheduler/hive_models/save_task.dart';
@@ -16,6 +17,8 @@ class TaskProvider extends ChangeNotifier {
   late final Box<SaveTask> _taskBox;
   late final Box<SaveTask> _trashedBox;
   late final Box<SaveTask> _unsortedBox;
+  bool _initialized = false;
+  Locale _notificationLocale = activeNotificationLocale;
 
   TaskProvider() {
     _init();
@@ -41,15 +44,32 @@ class TaskProvider extends ChangeNotifier {
     _tasks.addAll(_taskBox.values);
     _trashed.clear();
     _trashed.addAll(_trashedBox.values);
+    _initialized = true;
 
     // Reschedule active notifications on app startup / reboot
-    for (final task in _tasks) {
-      if (task.isDone != true) {
-        await scheduleTaskNotification(task);
-      }
-    }
+    await reconcileNotifications(locale: _notificationLocale);
 
     notifyListeners();
+  }
+
+  Future<void> reconcileNotifications({Locale? locale, DateTime? now}) async {
+    final effectiveLocale = locale ?? _notificationLocale;
+    await reconcileTaskNotifications(
+      _tasks.toList(),
+      locale: effectiveLocale,
+      now: now,
+    );
+  }
+
+  void handleLocaleChanged(Locale locale) {
+    setNotificationLocale(locale);
+    if (_notificationLocale.languageCode == locale.languageCode) {
+      return;
+    }
+    _notificationLocale = Locale(locale.languageCode);
+    if (_initialized) {
+      unawaited(reconcileNotifications(locale: _notificationLocale));
+    }
   }
 
   Future<void> addTask(SaveTask task) async {
@@ -195,8 +215,9 @@ class TaskProvider extends ChangeNotifier {
 
     await oldTask.save();
 
-    await cancelTaskNotification(oldTask);
-    if (oldTask.isDone != true) {
+    if (oldTask.isDone == true) {
+      await cancelTaskNotification(oldTask);
+    } else {
       await scheduleTaskNotification(oldTask);
     }
 

@@ -1,7 +1,12 @@
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tasks_scheduler/hive_models/save_task.dart';
+import 'package:tasks_scheduler/l10n/app_localizations.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -9,6 +14,59 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
 
 String? notificationInitializationError;
+
+const List<String> _supportedLocaleCodes = ['en', 'ru', 'de'];
+Locale _activeNotificationLocale = const Locale('en');
+
+Locale get activeNotificationLocale => _activeNotificationLocale;
+
+void setNotificationLocale(Locale locale) {
+  if (_supportedLocaleCodes.contains(locale.languageCode)) {
+    _activeNotificationLocale = Locale(locale.languageCode);
+  } else {
+    _activeNotificationLocale = const Locale('en');
+  }
+}
+
+class TaskNotificationContent {
+  final String title;
+  final String? body;
+
+  const TaskNotificationContent({required this.title, required this.body});
+}
+
+@visibleForTesting
+typedef ZonedScheduleHandler =
+    Future<void> Function({
+      required int id,
+      required String? title,
+      required String? body,
+      required tz.TZDateTime scheduledDate,
+      required NotificationDetails notificationDetails,
+      required AndroidScheduleMode androidScheduleMode,
+      required String? payload,
+    });
+
+@visibleForTesting
+typedef CancelNotificationHandler = Future<void> Function(int id);
+
+ZonedScheduleHandler? _testZonedScheduleHandler;
+CancelNotificationHandler? _testCancelHandler;
+
+@visibleForTesting
+void setNotificationTestHandlers({
+  ZonedScheduleHandler? onZonedSchedule,
+  CancelNotificationHandler? onCancel,
+}) {
+  _testZonedScheduleHandler = onZonedSchedule;
+  _testCancelHandler = onCancel;
+}
+
+@visibleForTesting
+void resetNotificationTestHandlers() {
+  _testZonedScheduleHandler = null;
+  _testCancelHandler = null;
+}
 
 int getNotificationId(SaveTask task) {
   if (task.key is int) {
@@ -65,8 +123,29 @@ void _configureLocalTimezone() {
   }
 }
 
+void _ensureTimezoneInitialized() {
+  try {
+    tz.local;
+  } catch (_) {
+    _configureLocalTimezone();
+  }
+}
+
+Future<void> _loadPersistedNotificationLocale() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final savedCode = prefs.getString('selected_locale');
+    if (savedCode != null && _supportedLocaleCodes.contains(savedCode)) {
+      _activeNotificationLocale = Locale(savedCode);
+    }
+  } catch (e) {
+    debugPrint('Failed to load persisted notification locale: $e');
+  }
+}
+
 Future<void> initNotifications() async {
   _configureLocalTimezone();
+  await _loadPersistedNotificationLocale();
 
   const androidSettings = AndroidInitializationSettings('ic_notification');
   const iosSettings = DarwinInitializationSettings();
@@ -178,7 +257,161 @@ DateTime? calculateReminderDateTime({
   }
 }
 
-Future<void> scheduleTaskNotification(SaveTask task) async {
+DateTime? resolveTaskReminderDateTime(SaveTask task) {
+  if (task.reminderType != 'none') {
+    return calculateReminderDateTime(
+      taskDate: task.dateTime,
+      hasDate: task.hasDate,
+      hasTime: task.hasTime,
+      reminderType: task.reminderType,
+      customReminderDateTime: task.reminderDateTime,
+    );
+  }
+
+  if (task.hasDate && task.hasTime && task.dateTime != null) {
+    // Backward compatibility for legacy tasks that had date & time but reminderType was 'none'
+    // Legacy behavior scheduled 10 minutes before the task time
+    return task.dateTime!.subtract(const Duration(minutes: 10));
+  }
+
+  return null;
+}
+
+String formatTaskScheduledDateForNotification(
+  DateTime scheduledDate, {
+  required bool hasTime,
+  required String localeCode,
+}) {
+  final effectiveCode = _supportedLocaleCodes.contains(localeCode)
+      ? localeCode
+      : 'en';
+  final dateValue = hasTime
+      ? scheduledDate
+      : DateTime(scheduledDate.year, scheduledDate.month, scheduledDate.day);
+
+  try {
+    final formatter = hasTime
+        ? DateFormat.yMMMd(effectiveCode).add_jm()
+        : DateFormat.yMMMd(effectiveCode);
+    return formatter.format(dateValue);
+  } catch (_) {
+    final fallbackFormatter = hasTime
+        ? DateFormat.yMMMd('en').add_jm()
+        : DateFormat.yMMMd('en');
+    return fallbackFormatter.format(dateValue);
+  }
+}
+
+String? _reminderDescriptionForTask(SaveTask task, AppLocalizations l10n) {
+  switch (task.reminderType) {
+    case 'at_time':
+      return l10n.reminderAtTime;
+    case '5m':
+      return l10n.reminder5m;
+    case '15m':
+      return l10n.reminder15m;
+    case '30m':
+      return l10n.reminder30m;
+    case '1h':
+      return l10n.reminder1h;
+    case '1d':
+      return l10n.reminder1d;
+    case '2d':
+      return l10n.reminder2d;
+    case '7d':
+      return l10n.reminder7d;
+    case 'custom':
+      return l10n.reminderCustom;
+    case 'none':
+      if (task.hasDate && task.hasTime && task.dateTime != null) {
+        return l10n.reminder10m;
+      }
+      return null;
+    default:
+      return null;
+  }
+}
+
+TaskNotificationContent buildTaskNotificationContent(
+  SaveTask task, {
+  Locale? locale,
+}) {
+  final effectiveLocale =
+      locale != null && _supportedLocaleCodes.contains(locale.languageCode)
+      ? Locale(locale.languageCode)
+      : _activeNotificationLocale;
+  final l10n = lookupAppLocalizations(effectiveLocale);
+
+  final bodyLines = <String>[];
+
+  if (task.hasDate && task.dateTime != null) {
+    final formattedDate = formatTaskScheduledDateForNotification(
+      task.dateTime!,
+      hasTime: task.hasTime,
+      localeCode: effectiveLocale.languageCode,
+    );
+    bodyLines.add(l10n.notificationScheduled(formattedDate));
+  }
+
+  final reminderDescription = _reminderDescriptionForTask(task, l10n);
+  if (reminderDescription != null) {
+    bodyLines.add(l10n.notificationReminder(reminderDescription));
+  }
+
+  final trimmedNote = task.note?.trim();
+  if (trimmedNote != null && trimmedNote.isNotEmpty) {
+    bodyLines.add(trimmedNote);
+  }
+
+  return TaskNotificationContent(
+    title: task.task,
+    body: bodyLines.isEmpty ? null : bodyLines.join('\n'),
+  );
+}
+
+Future<void> _performZonedSchedule({
+  required int id,
+  required String? title,
+  required String? body,
+  required tz.TZDateTime scheduledDate,
+  required NotificationDetails notificationDetails,
+  required AndroidScheduleMode androidScheduleMode,
+  required String? payload,
+}) {
+  if (_testZonedScheduleHandler != null) {
+    return _testZonedScheduleHandler!(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduledDate,
+      notificationDetails: notificationDetails,
+      androidScheduleMode: androidScheduleMode,
+      payload: payload,
+    );
+  }
+  return flutterLocalNotificationsPlugin.zonedSchedule(
+    id,
+    title,
+    body,
+    scheduledDate,
+    notificationDetails,
+    androidScheduleMode: androidScheduleMode,
+    payload: payload,
+  );
+}
+
+Future<void> _performCancel(int id) {
+  if (_testCancelHandler != null) {
+    return _testCancelHandler!(id);
+  }
+  return flutterLocalNotificationsPlugin.cancel(id);
+}
+
+Future<void> scheduleTaskNotification(
+  SaveTask task, {
+  Locale? locale,
+  DateTime? now,
+}) async {
   if (notificationInitializationError != null) {
     return;
   }
@@ -192,35 +425,20 @@ Future<void> scheduleTaskNotification(SaveTask task) async {
     return;
   }
 
-  DateTime? reminderTime;
-
-  // Check if task has the new reminder structure
-  if (task.reminderType != 'none') {
-    reminderTime = calculateReminderDateTime(
-      taskDate: task.dateTime,
-      hasDate: task.hasDate,
-      hasTime: task.hasTime,
-      reminderType: task.reminderType,
-      customReminderDateTime: task.reminderDateTime,
-    );
-  } else if (task.hasDate && task.hasTime && task.dateTime != null) {
-    // Backward compatibility for legacy tasks that had date & time but reminderType was 'none'
-    // Legacy behavior scheduled 10 minutes before the task time
-    reminderTime = task.dateTime!.subtract(const Duration(minutes: 10));
-  }
-
+  final reminderTime = resolveTaskReminderDateTime(task);
   if (reminderTime == null) {
     return;
   }
 
-  final now = DateTime.now();
+  final current = now ?? DateTime.now();
   // Validate reminder timestamp and prevent scheduling in the past
-  if (!reminderTime.isAfter(now)) {
+  if (!reminderTime.isAfter(current)) {
     return;
   }
 
-  final trimmedNote = task.note?.trim();
-  final hasNote = trimmedNote != null && trimmedNote.isNotEmpty;
+  final content = buildTaskNotificationContent(task, locale: locale);
+  final body = content.body;
+  final hasBody = body != null && body.isNotEmpty;
 
   final androidDetails = AndroidNotificationDetails(
     'task_channel_id',
@@ -229,10 +447,10 @@ Future<void> scheduleTaskNotification(SaveTask task) async {
     importance: Importance.max,
     priority: Priority.high,
     icon: 'ic_notification',
-    styleInformation: hasNote
+    styleInformation: hasBody
         ? BigTextStyleInformation(
-            trimmedNote,
-            contentTitle: task.task,
+            body,
+            contentTitle: content.title,
             htmlFormatBigText: false,
             htmlFormatContentTitle: false,
           )
@@ -243,18 +461,20 @@ Future<void> scheduleTaskNotification(SaveTask task) async {
     android: androidDetails,
     iOS: const DarwinNotificationDetails(),
     macOS: const DarwinNotificationDetails(),
+    windows: const WindowsNotificationDetails(),
   );
 
+  _ensureTimezoneInitialized();
   final scheduledTZ = tz.TZDateTime.from(reminderTime, tz.local);
 
   try {
     // Attempt exact scheduling first
-    await flutterLocalNotificationsPlugin.zonedSchedule(
-      id,
-      task.task,
-      hasNote ? trimmedNote : null,
-      scheduledTZ,
-      notificationDetails,
+    await _performZonedSchedule(
+      id: id,
+      title: content.title,
+      body: body,
+      scheduledDate: scheduledTZ,
+      notificationDetails: notificationDetails,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       payload: 'task_$id',
     );
@@ -263,12 +483,12 @@ Future<void> scheduleTaskNotification(SaveTask task) async {
     debugPrint('Exact alarm scheduling failed, trying inexact fallback: $e');
     try {
       // Fallback to inexact scheduling when exact alarm access is unavailable
-      await flutterLocalNotificationsPlugin.zonedSchedule(
-        id,
-        task.task,
-        hasNote ? trimmedNote : null,
-        scheduledTZ,
-        notificationDetails,
+      await _performZonedSchedule(
+        id: id,
+        title: content.title,
+        body: body,
+        scheduledDate: scheduledTZ,
+        notificationDetails: notificationDetails,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: 'task_$id',
       );
@@ -282,13 +502,27 @@ Future<void> scheduleTaskNotification(SaveTask task) async {
   }
 }
 
+Future<void> reconcileTaskNotifications(
+  Iterable<SaveTask> tasks, {
+  Locale? locale,
+  DateTime? now,
+}) async {
+  for (final task in tasks) {
+    if (task.isDone == true) {
+      await cancelTaskNotification(task);
+    } else {
+      await scheduleTaskNotification(task, locale: locale, now: now);
+    }
+  }
+}
+
 Future<void> cancelTaskNotification(SaveTask task) async {
   if (notificationInitializationError != null) {
     return;
   }
   final id = getNotificationId(task);
   try {
-    await flutterLocalNotificationsPlugin.cancel(id);
+    await _performCancel(id);
   } catch (e) {
     debugPrint('Error cancelling notification: $e');
   }
@@ -299,7 +533,7 @@ Future<void> cancelNotification(int id) async {
     return;
   }
   try {
-    await flutterLocalNotificationsPlugin.cancel(id);
+    await _performCancel(id);
   } catch (e) {
     debugPrint('Error cancelling notification: $e');
   }
@@ -327,6 +561,7 @@ Future<void> showTestNotification({
     android: androidDetails,
     iOS: const DarwinNotificationDetails(),
     macOS: const DarwinNotificationDetails(),
+    windows: const WindowsNotificationDetails(),
   );
 
   await flutterLocalNotificationsPlugin.show(

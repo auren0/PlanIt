@@ -164,5 +164,22 @@
     }
   },
   "bulkDeleteForeverDialogMessage": "This action cannot be undone. The selected tasks will be deleted permanently.",
-  "operationFailed": "Operation failed. Please try again."
+  "operationFailed": "Operation failed. Please try again.",
+  "sectionOverdue": "Overdue",
+  "sectionToday": "Today",
+  "sectionUpcoming": "Upcoming",
+  "sectionCompleted": "Completed",
+  "reminder10m": "10 minutes before",
+  "notificationScheduled": "Scheduled: {date}",
+  "@notificationScheduled": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "notificationReminder": "Reminder: {reminder}",
+  "@notificationReminder": {
+    "placeholders": {
+      "reminder": { "type": "String" }
+    }
+  }
 }

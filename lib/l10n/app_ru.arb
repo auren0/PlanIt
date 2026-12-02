@@ -139,5 +139,12 @@
   "tasksDeletedForever": "Удалено навсегда задач: {count}",
   "bulkDeleteForeverDialogTitle": "Удалить выбранные задачи навсегда ({count})?",
   "bulkDeleteForeverDialogMessage": "Это действие нельзя отменить. Выбранные задачи будут удалены навсегда.",
-  "operationFailed": "Ошибка выполнения операции. Попробуйте еще раз."
+  "operationFailed": "Ошибка выполнения операции. Попробуйте еще раз.",
+  "sectionOverdue": "Просрочено",
+  "sectionToday": "Сегодня",
+  "sectionUpcoming": "Предстоящие",
+  "sectionCompleted": "Завершенные",
+  "reminder10m": "За 10 минут",
+  "notificationScheduled": "Запланировано: {date}",
+  "notificationReminder": "Напоминание: {reminder}"
 }

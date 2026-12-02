@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tasks_scheduler/services/notification_service.dart';
 
 class LocaleProvider extends ChangeNotifier {
   static const String _localeKey = 'selected_locale';
@@ -28,6 +29,7 @@ class LocaleProvider extends ChangeNotifier {
       // English must be the default and fallback language regardless of system locale
       _locale = const Locale('en');
     }
+    setNotificationLocale(_locale);
     notifyListeners();
   }
 
@@ -38,6 +40,7 @@ class LocaleProvider extends ChangeNotifier {
       return;
     }
     _locale = Locale(newLocale.languageCode);
+    setNotificationLocale(_locale);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localeKey, newLocale.languageCode);
     notifyListeners();

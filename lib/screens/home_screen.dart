@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -17,6 +18,7 @@ import 'package:tasks_scheduler/screens/create_task_screen.dart';
 import 'package:tasks_scheduler/screens/settings_screen.dart';
 import 'package:tasks_scheduler/screens/trash_screen.dart';
 import 'package:tasks_scheduler/services/notification_service.dart';
+import 'package:tasks_scheduler/utils/task_grouping.dart';
 import 'package:tasks_scheduler/widgets/deletion_dialogs.dart';
 import 'package:tasks_scheduler/widgets/grouped_tile.dart';
 
@@ -109,15 +111,151 @@ class HomeScreen extends StatelessWidget {
 }
 
 class TasksView extends StatefulWidget {
-  const TasksView({super.key});
+  final DateTime Function()? nowProvider;
+
+  const TasksView({super.key, this.nowProvider});
 
   @override
   State<TasksView> createState() => _TasksViewState();
 }
 
-class _TasksViewState extends State<TasksView> {
+sealed class _TaskListItem {
+  const _TaskListItem();
+}
+
+class _SectionHeaderItem extends _TaskListItem {
+  final TaskSection section;
+  final bool isFirstSection;
+
+  const _SectionHeaderItem({
+    required this.section,
+    required this.isFirstSection,
+  });
+}
+
+class _TaskRowItem extends _TaskListItem {
+  final SaveTask task;
+  final TaskSection section;
+  final int indexInSection;
+  final int sectionCount;
+
+  const _TaskRowItem({
+    required this.task,
+    required this.section,
+    required this.indexInSection,
+    required this.sectionCount,
+  });
+}
+
+class _TasksViewState extends State<TasksView> with WidgetsBindingObserver {
   TaskDateFilter _filter = TaskDateFilter.all;
   final Set<dynamic> _selectedTaskKeys = {};
+  Timer? _refreshTimer;
+  DateTime? _scheduledRefreshTarget;
+
+  DateTime _currentNow() => (widget.nowProvider ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _scheduledRefreshTarget = null;
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+      setState(() {});
+    }
+  }
+
+  void _syncRefreshTimer(List<SaveTask> allTasks, DateTime now) {
+    final nextTarget = computeNextGroupingRefreshTime(allTasks, now: now);
+    if (nextTarget == null) {
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+      _scheduledRefreshTarget = null;
+      return;
+    }
+
+    if (_scheduledRefreshTarget == nextTarget &&
+        _refreshTimer != null &&
+        _refreshTimer!.isActive) {
+      return;
+    }
+
+    _refreshTimer?.cancel();
+    _scheduledRefreshTarget = nextTarget;
+    final delay = nextTarget.difference(now) + const Duration(milliseconds: 50);
+    _refreshTimer = Timer(
+      delay.isNegative ? const Duration(milliseconds: 50) : delay,
+      () {
+        _scheduledRefreshTarget = null;
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
+  }
+
+  String _sectionTitle(TaskSection section, AppLocalizations l10n) {
+    switch (section) {
+      case TaskSection.overdue:
+        return l10n.sectionOverdue;
+      case TaskSection.today:
+        return l10n.sectionToday;
+      case TaskSection.upcoming:
+        return l10n.sectionUpcoming;
+      case TaskSection.noDate:
+        return l10n.noDateLabel;
+      case TaskSection.completed:
+        return l10n.sectionCompleted;
+    }
+  }
+
+  Widget _buildSectionHeader(
+    BuildContext context,
+    _SectionHeaderItem item,
+    AppLocalizations l10n,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isOverdue = item.section == TaskSection.overdue;
+    final titleColor = isOverdue
+        ? colorScheme.error
+        : colorScheme.onSurfaceVariant;
+    final dividerColor = isOverdue
+        ? colorScheme.error.withValues(alpha: 0.35)
+        : theme.dividerColor.withValues(alpha: 0.25);
+
+    return Padding(
+      padding: EdgeInsets.only(top: item.isFirstSection ? 0 : 16, bottom: 8),
+      child: Row(
+        children: [
+          Text(
+            _sectionTitle(item.section, l10n),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: titleColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Divider(height: 1, thickness: 1, color: dividerColor),
+          ),
+        ],
+      ),
+    );
+  }
 
   bool get _isSelectionMode => _selectedTaskKeys.isNotEmpty;
 
@@ -184,29 +322,29 @@ class _TasksViewState extends State<TasksView> {
     BuildContext context,
     SaveTask task,
     AppLocalizations l10n,
-    Color activeAccent,
-  ) {
+    Color activeAccent, {
+    bool isOverdue = false,
+  }) {
     if (task.hasDate && task.dateTime != null) {
       final localeCode = Localizations.localeOf(context).languageCode;
       final dateText = task.hasTime
           ? DateFormat.yMd(localeCode).add_jm().format(task.dateTime!)
           : DateFormat.yMd(localeCode).format(task.dateTime!);
+      final dateColor = isOverdue
+          ? Theme.of(context).colorScheme.error
+          : activeAccent;
 
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            FluentIcons.calendar_ltr_16_regular,
-            size: 14,
-            color: activeAccent,
-          ),
+          Icon(FluentIcons.calendar_ltr_16_regular, size: 14, color: dateColor),
           const SizedBox(width: 4),
           Text(
             dateText,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: activeAccent,
+              color: dateColor,
             ),
           ),
         ],
@@ -244,6 +382,9 @@ class _TasksViewState extends State<TasksView> {
     final isDesktop =
         !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
+    final now = _currentNow();
+    _syncRefreshTimer(allTasks, now);
+
     List<SaveTask> filteredTasks;
     switch (_filter) {
       case TaskDateFilter.scheduled:
@@ -259,6 +400,33 @@ class _TasksViewState extends State<TasksView> {
       case TaskDateFilter.all:
         filteredTasks = allTasks;
         break;
+    }
+
+    final groupedSections = groupTasksByDate(filteredTasks, now: now);
+    final visibleTasks = [for (final group in groupedSections) ...group.tasks];
+    final listItems = <_TaskListItem>[];
+    for (
+      var groupIndex = 0;
+      groupIndex < groupedSections.length;
+      groupIndex++
+    ) {
+      final group = groupedSections[groupIndex];
+      listItems.add(
+        _SectionHeaderItem(
+          section: group.section,
+          isFirstSection: groupIndex == 0,
+        ),
+      );
+      for (var i = 0; i < group.tasks.length; i++) {
+        listItems.add(
+          _TaskRowItem(
+            task: group.tasks[i],
+            section: group.section,
+            indexInSection: i,
+            sectionCount: group.tasks.length,
+          ),
+        );
+      }
     }
 
     Future<void> handleDeleteTask(SaveTask task) async {
@@ -294,19 +462,21 @@ class _TasksViewState extends State<TasksView> {
               actions: [
                 IconButton(
                   tooltip:
-                      _selectedTaskKeys.containsAll(
-                        filteredTasks.map((t) => t.key),
-                      )
+                      visibleTasks.isNotEmpty &&
+                          _selectedTaskKeys.containsAll(
+                            visibleTasks.map((t) => t.key),
+                          )
                       ? l10n.deselectAll
                       : l10n.selectAll,
                   icon: Icon(
-                    _selectedTaskKeys.containsAll(
-                          filteredTasks.map((t) => t.key),
-                        )
+                    visibleTasks.isNotEmpty &&
+                            _selectedTaskKeys.containsAll(
+                              visibleTasks.map((t) => t.key),
+                            )
                         ? FluentIcons.select_all_off_24_regular
                         : FluentIcons.select_all_on_24_regular,
                   ),
-                  onPressed: () => _toggleSelectAll(filteredTasks),
+                  onPressed: () => _toggleSelectAll(visibleTasks),
                 ),
                 IconButton(
                   tooltip: l10n.deleteSelectedTasks,
@@ -445,7 +615,7 @@ class _TasksViewState extends State<TasksView> {
               ),
             ),
             Expanded(
-              child: filteredTasks.isEmpty
+              child: visibleTasks.isEmpty
                   ? Center(
                       child: Text(
                         l10n.emptyTaskList,
@@ -458,15 +628,23 @@ class _TasksViewState extends State<TasksView> {
                         right: 16.0,
                         bottom: 80.0,
                       ),
-                      itemCount: filteredTasks.length,
+                      itemCount: listItems.length,
                       itemBuilder: (context, index) {
-                        final task = filteredTasks[index];
+                        final item = listItems[index];
+                        if (item is _SectionHeaderItem) {
+                          return _buildSectionHeader(context, item, l10n);
+                        }
+
+                        final rowItem = item as _TaskRowItem;
+                        final task = rowItem.task;
                         final isScheduled =
                             task.hasDate && task.dateTime != null;
+                        final isOverdue =
+                            rowItem.section == TaskSection.overdue;
                         final isSelected = _selectedTaskKeys.contains(task.key);
                         final borderRadius = getGroupedBorderRadius(
-                          index,
-                          filteredTasks.length,
+                          rowItem.indexInSection,
+                          rowItem.sectionCount,
                         );
 
                         final subtitleWidget = Column(
@@ -479,6 +657,7 @@ class _TasksViewState extends State<TasksView> {
                               task,
                               l10n,
                               activeAccent,
+                              isOverdue: isOverdue,
                             ),
                             if (task.note != null && task.note!.isNotEmpty) ...[
                               const SizedBox(height: 4),
@@ -501,8 +680,8 @@ class _TasksViewState extends State<TasksView> {
 
                         if (isDesktop) {
                           return GroupedTile(
-                            index: index,
-                            totalCount: filteredTasks.length,
+                            index: rowItem.indexInSection,
+                            totalCount: rowItem.sectionCount,
                             child: ListTile(
                               shape: RoundedRectangleBorder(
                                 borderRadius: borderRadius,
@@ -601,8 +780,8 @@ class _TasksViewState extends State<TasksView> {
                         }
 
                         return GroupedTile(
-                          index: index,
-                          totalCount: filteredTasks.length,
+                          index: rowItem.indexInSection,
+                          totalCount: rowItem.sectionCount,
                           child: Slidable(
                             enabled: !_isSelectionMode,
                             endActionPane: ActionPane(

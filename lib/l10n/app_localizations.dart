@@ -903,6 +903,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Operation failed. Please try again.'**
   String get operationFailed;
+
+  /// No description provided for @sectionOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get sectionOverdue;
+
+  /// No description provided for @sectionToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get sectionToday;
+
+  /// No description provided for @sectionUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get sectionUpcoming;
+
+  /// No description provided for @sectionCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get sectionCompleted;
+
+  /// No description provided for @reminder10m.
+  ///
+  /// In en, this message translates to:
+  /// **'10 minutes before'**
+  String get reminder10m;
+
+  /// No description provided for @notificationScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled: {date}'**
+  String notificationScheduled(String date);
+
+  /// No description provided for @notificationReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder: {reminder}'**
+  String notificationReminder(String reminder);
 }
 
 class _AppLocalizationsDelegate

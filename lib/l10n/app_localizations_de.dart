@@ -437,4 +437,29 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get operationFailed =>
       'Vorgang fehlgeschlagen. Bitte versuche es erneut.';
+
+  @override
+  String get sectionOverdue => 'Überfällig';
+
+  @override
+  String get sectionToday => 'Heute';
+
+  @override
+  String get sectionUpcoming => 'Bevorstehend';
+
+  @override
+  String get sectionCompleted => 'Erledigt';
+
+  @override
+  String get reminder10m => '10 Minuten vorher';
+
+  @override
+  String notificationScheduled(String date) {
+    return 'Geplant: $date';
+  }
+
+  @override
+  String notificationReminder(String reminder) {
+    return 'Erinnerung: $reminder';
+  }
 }
